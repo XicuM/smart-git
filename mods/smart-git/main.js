@@ -2,7 +2,7 @@
 // (props.view "diff") and its own dialogs (props.view "ask").
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, v_virtual_list, VirtualListScrollHandle, InputState, Input, TextareaState, Textarea } from "gpui-base";
-import { props, panes, focused, theme, run, shared, setShared, watchFolder, nextCommand, exec, hc, closeOverlay, checking, layout } from "herdr";
+import { props, panes, focused, theme, run, shared, setShared, watchFolder, nextCommand, exec, hc, closeOverlay, checking, layout, readTextFile, appHome } from "herdr";
 import {
   perf, location, git, findRoot, writeThere, rebaseWith, openEditor, parseStatus, parseLog, parseBranches, parseStash, parseSubmodules, parseWorktrees,
   parseRemotes, parseRefs, parseReflog, LOG_FORMAT, BRANCH_FORMAT, REF_FORMAT, REFLOG_FORMAT,
@@ -456,6 +456,9 @@ class Sidebar {
     const r = await exec("sh", ["-c", "for e in micro nano nvim vim vi hx emacs; do command -v $e >/dev/null && echo $e; done"], { on: this.repo.on });
     const cur = shared("smart-git:editor");
     const items = r.stdout.split("\n").filter(Boolean).map((e, n) => ({ key: String(n + 1), label: e === cur ? `${e} ✓` : e, value: e }));
+    // Herdr's File Editor mod, when installed: the file in a pane beside, not a popup.
+    if (panes().some((p) => p.mod === "file-editor") || await readTextFile(`${appHome()}/mods/file-editor/mod.json`).catch(() => null))
+      items.unshift({ key: "f", label: cur === "file-editor" ? "File Editor pane ✓" : "File Editor pane", value: "file-editor" });
     const pick = await ask({ title: "Editor", items: [...items,
       { key: "c", label: "Custom command…", value: "custom" },
       { key: "d", label: cur ? "Default ($VISUAL / $EDITOR)" : "Default ($VISUAL / $EDITOR) ✓", value: "default" }] });

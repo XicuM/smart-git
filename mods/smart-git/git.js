@@ -1,5 +1,5 @@
 // Git for every view: where the repo is, running git there, and reading its output.
-import { spaces, panes, focused, exec, hc, shared, terminals, openOverlay } from "herdr";
+import { spaces, panes, focused, exec, hc, shared, setShared, run, terminals, openOverlay } from "herdr";
 let perfFlush = false; // PERF
 const PERF_LOG = [], PERF_ID = Math.random().toString(36).slice(2, 6); // PERF
 export const perf = (label, t0) => { PERF_LOG.push(`${Date.now() % 100000} ${label} ${Date.now() - t0}ms`); if (perfFlush) return; perfFlush = true; Promise.resolve().then(async () => { await new Promise((r) => r()); perfFlush = false; exec("sh", ["-c", 'printf %s "$1" > "$2"', "sh", PERF_LOG.slice(-400).join("\n") + "\n", "/tmp/claude-1000/-home-xicu-Projects-herdr/ce091be5-dee9-4fa3-ad26-0ba984492e9b/scratchpad/perf-" + PERF_ID + ".log"], {}).catch(() => {}); }); }; // PERF
@@ -52,8 +52,19 @@ export async function writeThere(repo, path, text) {
 // terminal ends, so quitting the editor is all it takes to be back. Both the sidebar and
 // the diff pane open it, so neither needs the other shown.
 // `line`: open there (the line selected in the diff); helix takes file:line, the rest +line.
+// With "file-editor" picked (E), the file opens in the focused tab's File Editor pane instead,
+// split in beside the focused pane when the tab has none, as its own link handler does.
 export async function openEditor(repo, path, line, cx) {
   const ed = shared("smart-git:editor") ?? "${VISUAL:-${EDITOR:-micro}}";
+  if (ed === "file-editor") {
+    const f = focused(), here = panes().filter((p) => p.tab === f?.tab);
+    const editor = here.find((p) => p.mod === "file-editor"), beside = here.find((p) => p.pane === f?.pane) ?? here[0];
+    if (!editor && !beside) throw new Error("No tab to open the file editor in");
+    setShared("file-editor.open", { tab: f.tab, path: `${repo.root}/${path}`, on: repo.on ?? null, at: Date.now(), select: line ? { line, start: 0, end: 0 } : null });
+    if (editor) run("pane.focus", { pane: editor.pane });
+    else run("pane.split", { pane: beside.pane, direction: "right", mod: "file-editor", props: { tab: f.tab } });
+    return;
+  }
   const at = !line ? [path] : /(^|\/)hx\b/.test(ed) ? [`${path}:${line}`] : [`+${line}`, path];
   // An editor that can't start (126/127) would close the popup at once: say so and wait instead.
   const script = `${ed} "$@"; s=$?; [ $s -lt 126 ] || { printf '%s\\n' "Couldn't start the editor (exit $s). E in smart-git picks another. Enter closes this."; read -r _; }`;
