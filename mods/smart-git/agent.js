@@ -17,7 +17,7 @@ const RECIPES = {
   grok: { args: ["-p", "{prompt}"], model: "-m", list: ["models"] },
   pi: { args: ["-p", "{prompt}"], model: "--model" },
   omp: { args: ["-p", "{prompt}"], model: "--model" },
-  antigravity: { args: ["-p", "{prompt}"], model: "--model", list: ["models"] },
+  antigravity: { args: ["-p", "{prompt}"], model: "--model", list: ["models"], fast: "gemini-4-hydrogen-low" },
   amp: { args: ["-x", "{prompt}"] },
   gemini: { args: ["-p", "{prompt}"], model: "-m" },
   goose: { args: ["run", "-t", "{prompt}"] },

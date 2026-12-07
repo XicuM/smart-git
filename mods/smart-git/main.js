@@ -1311,7 +1311,7 @@ class Sidebar {
     this.follow(cx);
     // The diff pane changed something (a line staged, a conflict resolved).
     if (shared("smart-git:bump") !== this.bump) { this.bump = shared("smart-git:bump"); this.refresh(cx); }
-    const t = theme(), focused = this.handle.is_focused(), h = this.head;
+    const t = theme(), focused = this.handle.is_focused(), h = this.head, bare = props()?.bare === true;
     const toggle = (id, cx) => {
       this.folded.has(id) ? this.folded.delete(id) : this.folded.add(id);
       setShared("smart-git:folded", [...this.folded]); cx.notify();
@@ -1320,15 +1320,18 @@ class Sidebar {
     const spin = () => div().flex_none().text_color(t.working).frames(["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"], 90);
     const running = Boolean(this.busy) && !asking(), syncing = running && ["Pulling…", "Pushing…", "Fetching…"].includes(this.busy);
     // The title bar: where you are (submodules as a breadcrumb) and the branch.
-    const title = h_flex().h(42).flex_none().px(14).gap(4).items_center().border_b(1).border_color(t.border)
-      .when(!this.repo, (e) => e.child(div().font_semibold().child("Git")))
+    const title = h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(4).items_center()
+      .when(bare, (e) => e.text_size(12.5))
+      .when(!bare, (e) => e.border_b(1).border_color(t.border))
+      .when(!this.repo, (e) => e.child(div().when(bare, (el) => el.font_medium()).when(!bare, (el) => el.font_semibold()).child("Git")))
       // The last crumb (a long submodule path) shrinks, so the branch stays in view.
       // Long submodule paths are cut at the start with "…", so the tail stays.
       .children(this.stack.flatMap((r, n) => {
         const last = n === this.stack.length - 1, x = n ? r.root.slice(this.stack[n - 1].root.length + 1) : r.root.split("/").pop();
         return [
           ...(n ? [div().flex_none().text_color(t.muted).child("›")] : []),
-          div().id(`crumb-${n}`).when(!last, (e) => e.flex_none()).when(last, (e) => e.min_w(0).overflow_hidden().whitespace_nowrap().text_ellipsis_start()).px(2).rounded(4).font_semibold().cursor_pointer()
+          div().id(`crumb-${n}`).when(!last, (e) => e.flex_none()).when(last, (e) => e.min_w(0).overflow_hidden().whitespace_nowrap().text_ellipsis_start()).px(2).rounded(4)
+            .when(bare, (e) => e.font_medium()).when(!bare, (e) => e.font_semibold()).cursor_pointer()
             .text_color(last ? t.foreground : t.muted).hover((s) => s.text_color(t.foreground))
             .on_click((_e, cx) => { if (!last) this.go(this.stack.slice(0, n + 1), cx); })
             .child(x),
@@ -1404,7 +1407,7 @@ class Sidebar {
                 if (j < 0) return;
                 cx.stop_propagation(); this.handle.focus(); this.select(p.id, j, cx); this.menu(cx);
               })))
-          .child(Scrollbar.vertical(`list-${p.id}`).viewport_from_layout().absolute().inset_0()));
+          .child(Scrollbar.vertical(`list-${p.id}`).viewport_from_layout().mode("hover").absolute().inset_0()));
     };
     // The commit box, as VS Code's: one card, the subject with ✨ (an agent writes it, right-click picks
     // the agent) and ✓ (commit), and the description under it once there's a subject (or one already).
@@ -1414,7 +1417,7 @@ class Sidebar {
       .when(enabled, (e) => e.cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((e, cx) => { on(cx, e); cx.notify(); }));
     const agent = savedAgent();
     const named = agent?.custom ?? (agent?.key ? agent.key + (agent.model ? ` · ${agent.model}` : "") : "Auto (the agent in this space)");
-    const box = v_flex().id("commit-box").mx(10).mt(8).mb(6).flex_none().rounded(8).border_1().overflow_hidden().text_size(12.5)
+    const box = v_flex().id("commit-box").mx(10).mt(bare ? 4 : 8).mb(6).flex_none().rounded(8).border_1().overflow_hidden().text_size(12.5)
       .border_color(this.typing ? t.accent : t.border).on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .child(h_flex().h(32).pl(10).pr(3).gap(1).items_center()
         .child(div().flex_1().min_w(0).h_full().child(Input.new(this.subject).h_full().text_size(12.5)))
@@ -1426,8 +1429,9 @@ class Sidebar {
           .child(this.busy === "Committing…" ? spin() : svg("mods/workspace-chrome/check.svg").size(14))))
       .when(hasSubject || this.typing === "body" || Boolean(this.body.value()), (e) => e.child(div().border_t(1).border_color(t.border).pl(10).pr(8).py(6)
         .child(Textarea.new(this.body).w_full().text_size(12.5))));
-    return v_flex().id("smart-git").size_full().min_h(0).overflow_hidden().rounded(10).border_1().border_color(t.border)
-      .bg(t.background).text_color(t.foreground).text_size(13)
+    return v_flex().id("smart-git").size_full().min_h(0).overflow_hidden()
+      .when(!bare, (e) => e.rounded(10).bg(t.background).border_1().border_color(t.border))
+      .text_color(t.foreground).text_size(13)
       .track_focus(this.handle)
       .on_key_down((e, cx) => {
         // In the commit box: ctrl-enter commits, tab goes to the description, esc back to the list.

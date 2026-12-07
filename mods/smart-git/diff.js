@@ -749,7 +749,7 @@ export class Diff {
       .child(div().absolute().inset_0().child(v_virtual_list(id, files.length, 24, (i) => String(i),
         (range) => files.slice(range.start, range.end).map((f, k) => fileRow(f, range.start + k))).size_full()
         .on_item_click((key, cx) => { this.toFile(Number(key), cx); this.drop = false; this.handle.focus(); cx.notify(); })))
-      .child(Scrollbar.vertical(id).viewport_from_layout().absolute().inset_0());
+      .child(Scrollbar.vertical(id).viewport_from_layout().mode("hover").absolute().inset_0());
     const cur = at === null ? null : files[at];
     const pin = h_flex().id("pin").h(26).flex_none().px(10).gap(6).items_center().border_b(1).border_color(t.border).bg(t.surface).whitespace_nowrap()
       .when(!panel, (e) => e.cursor_pointer().on_click((_e, cx) => { this.drop = !this.drop; cx.notify(); }))
@@ -785,7 +785,7 @@ export class Diff {
         .when(Boolean(this.opened), (e) => e.child(div().id("back-to-log").tooltip("Back to the log (esc)").size(22).flex_none().flex().items_center().justify_center()
           .rounded(5).cursor_pointer().text_color(t.muted).hover((s) => s.bg(t.hover))
           .on_click((_e, cx) => { cx.stop_propagation(); this.handle.focus(); this.closeCommit(); cx.notify(); }).child(svg("mods/workspace-chrome/chevron-left.svg").size(14))))
-        .child(div().flex_1().min_w(0).truncate().font_semibold().child(this.title ?? "Select something in the git panel"))
+        .child(div().flex_1().min_w(0).truncate().font_medium().child(this.title ?? "Select something in the git panel"))
         .when(cs.length > 0, (e) => e.child(div().px(6).text_size(11).text_color(t.blocked).child(`conflict ${this.ci + 1} of ${cs.length}`)))
         .when(this.ws, (e) => e.child(div().px(6).text_size(11).text_color(t.blocked).child("ignoring whitespace")))
         .when(this.context !== 3 && !this.full, (e) => e.child(div().px(6).text_size(11).text_color(t.dim).child(`${this.context} lines of context`)))
@@ -857,7 +857,7 @@ export class Diff {
               if (hit?.view) this.pick(hit.view, hit.name, "menu"); else this.pick("commits", r.hash, "menu");
               cx.notify();
             }))))
-        .child(Scrollbar.vertical("smart-git-rows").viewport_from_layout().absolute().inset_0())
+        .child(Scrollbar.vertical("smart-git-rows").viewport_from_layout().mode("hover").absolute().inset_0())
         .when(sideways && maxDx > 0, (e) => e.child(bar(0)).child(bar(half + 1))))
         // Narrow: the pinned bar opens the file list over the diff.
         .when(Boolean(stat) && !panel && this.drop, (e) => e.child(v_flex().absolute().top(26).left_0().right_0().h(Math.min(files.length, 12) * 24 + 2)
