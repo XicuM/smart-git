@@ -1453,12 +1453,12 @@ class Sidebar {
       .when(!this.error && Boolean(this.repo), (e) => e.child(box))
       .children(banners.map(banner))
       .when(Boolean(this.error) || !this.repo, (e) => e.child(div().flex_1().px(14).py(12).text_size(12).text_color(t.dim).child(this.error ?? "")))
-      .when(!this.error && Boolean(this.repo), (e) => e.child(v_flex().flex_1().min_h(0).children(PANELS.slice(1).map((p, n) => section(p, n + 2)))))
+      .when(!this.error && Boolean(this.repo), (e) => e.child(v_flex().flex_1().min_h(0).overflow_hidden().children(PANELS.slice(1).map((p, n) => section(p, n + 2)))))
       // One strip for the whole life of an action: the keys when idle, the spinner while it runs, then
       // what went wrong (click to dismiss). The note wins: "Still … press again" comes while running.
       .when(Boolean(this.note), (e) => e.child(h_flex().id("note").flex_none().px(14).py(6).gap(6).items_start().border_t(1).border_color(t.border).text_size(11.5).text_color(t.ansi1).cursor_pointer()
         .on_click((_e, cx) => { this.note = null; cx.notify(); })
-        .child(div().flex_1().min_w(0).child(this.note)).child(div().flex_none().text_size(10.5).text_color(t.dim).child("dismiss"))))
+        .child(div().id("note-body").flex_1().min_w(0).max_h(180).overflow_y_scrollbar().child(this.note)).child(div().flex_none().text_size(10.5).text_color(t.dim).child("dismiss"))))
       .when(!this.note && running, (e) => e.child(h_flex().flex_none().px(14).py(6).gap(6).items_center().border_t(1).border_color(t.border).text_size(11.5).text_color(t.working)
         .child(spin()).child(div().min_w(0).truncate().child(this.busy === "…" ? "Working…" : this.busy))))
       .when(!this.note && !running && Boolean(this.repo) && !this.error, (e) => e.child(div().flex_none().px(14).py(6).border_t(1).border_color(t.border).text_size(10.5).text_color(t.dim).truncate().child(this.hints())));
