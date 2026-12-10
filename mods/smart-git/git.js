@@ -223,30 +223,45 @@ export async function rebaseWith(repo, hash, change, { autosquash = false } = {}
 // A unified diff with only the picked +/- lines (`pick(i)`: line i of `text`), for `git apply`.
 // Lines left out must keep the patch true to the side it applies to: forward, a removal
 // stays as context and an addition goes; `reverse` (for `apply -R`), the other way round.
+// A new file only partly taken out (or a deleted one partly put back) stays a file: its
+// patch becomes a change to it, not its creation (or deletion).
 export function partialPatch(text, pick, reverse) {
   const out = [];
-  let header = null, hunk = null;
-  const flush = () => {
-    if (hunk?.some) { if (header) { out.push(...header); header = null; } out.push(hunk.head, ...hunk.body); }
-    hunk = null;
+  let file = null, hunk = null;
+  const endHunk = () => { if (hunk?.some && file) file.body.push(hunk.head, ...hunk.body); hunk = null; };
+  const endFile = () => {
+    endHunk();
+    if (file?.body.length) {
+      let { header, body } = file;
+      const gone = reverse ? "new file mode" : "deleted file mode";
+      if (file.partial && header.some((l) => l.startsWith(gone))) {
+        const path = /^diff --git a\/(.*) b\//.exec(header[0])?.[1] ?? "";
+        header = header.filter((l) => !l.startsWith(gone) && !l.startsWith("index ")).map((l) => l === "--- /dev/null" ? `--- a/${path}` : l === "+++ /dev/null" ? `+++ b/${path}` : l);
+        // The side that was empty starts at line 1 now that it keeps lines.
+        body = body.map((l) => !l.startsWith("@@") ? l : reverse ? l.replace(/^@@ -0,0 /, "@@ -1,0 ") : l.replace(/ \+0,0 @@/, " +1,0 @@"));
+      }
+      out.push(...header, ...body);
+    }
+    file = null;
   };
   const lines = text.replace(/\n$/, "").split("\n");
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
-    if (l.startsWith("diff --git ")) { flush(); header = [l]; continue; }
+    if (l.startsWith("diff --git ")) { endFile(); file = { header: [l], body: [], partial: false }; continue; }
     // A submodule's commit summary isn't patch text: skip it up to the next file.
-    if (l.startsWith("Submodule ")) { flush(); header = null; continue; }
-    if (l.startsWith("@@")) { flush(); if (header || out.length) hunk = { head: l, body: [], some: false, kept: true }; continue; }
-    if (!hunk) { header?.push(l); continue; }
+    if (l.startsWith("Submodule ")) { endFile(); continue; }
+    if (l.startsWith("@@")) { endHunk(); if (file) hunk = { head: l, body: [], some: false, kept: true }; continue; }
+    if (!hunk) { file?.header.push(l); continue; }
     const k = l[0];
     if (k === "\\") { if (hunk.kept) hunk.body.push(l); continue; }
     if (k === "+" || k === "-") {
-      if (pick(i)) { hunk.body.push(l); hunk.some = hunk.kept = true; }
-      else if ((k === "-") !== reverse) { hunk.body.push(" " + l.slice(1)); hunk.kept = true; }
+      if (pick(i)) { hunk.body.push(l); hunk.some = hunk.kept = true; continue; }
+      file.partial = true;
+      if ((k === "-") !== reverse) { hunk.body.push(" " + l.slice(1)); hunk.kept = true; }
       else hunk.kept = false;
     } else { hunk.body.push(l); hunk.kept = true; }
   }
-  flush();
+  endFile();
   return out.length ? out.join("\n") + "\n" : "";
 }
 
